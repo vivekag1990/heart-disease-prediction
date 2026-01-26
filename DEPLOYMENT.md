@@ -1,7 +1,11 @@
 # Streamlit Cloud Deployment Guide
 
 ## Overview
-Created app with training and testing modes.
+This heart disease prediction app is now ready for Streamlit Cloud deployment with separate training and testing modes.
+
+## Requirements
+- **Python Version**: 3.10+ (Streamlit Cloud compatible)
+- **Dependencies**: All specified in `pyproject.toml` and `requirements.txt`
 
 ## Data Files Created
 - `data/split/train.csv` - Training dataset with target column (820 records)
