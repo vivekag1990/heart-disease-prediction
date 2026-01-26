@@ -6,7 +6,6 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 
 from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import (
     accuracy_score,
     roc_auc_score,
@@ -41,48 +40,92 @@ st.set_page_config(
 st.title("Heart Disease Prediction")
 
 # Create tabs
-tab1, tab2, tab3 = st.tabs(["📊 Dataset", "⚙️ Model Training", "📈 Model Evaluation"])
+tab1, tab2, tab3, tab4 = st.tabs(["Dataset", "Model Training", "Model Evaluation", "Test Model"])
 
 with tab1:
     st.header("Dataset")
-    st.write(
-        """
-        Upload your dataset (CSV format) or use the default dataset.
-        The model expects the same features as the training data.
-        """
+    
+    # Mode selection
+    mode = st.radio(
+        "Select Mode",
+        ["Training Mode", "Testing Mode"],
+        help="Training Mode: Load data with target column for model training. Testing Mode: Load data without target for predictions."
     )
+    
+    if mode == "Training Mode":
+        st.write(
+            """
+            Upload your training dataset (CSV format) or use the default dataset.
+            The dataset should include features and a target column for model training.
+            """
+        )
+    else:
+        st.write(
+            """
+            Upload your test dataset (CSV format) without the target column.
+            This data will be used to make predictions using a trained model.
+            """
+        )
 
     # -------------------------------
     # Dataset Selection
     # -------------------------------
-    use_default_data = st.checkbox("Use default dataset", value=True, 
-                                 help="Uncheck to upload your own dataset")
-    
-    @st.cache_data
-    def load_default_data():
-        return pd.read_csv("data/heart.csv")
-    
-    if use_default_data:
-        df = load_default_data()
-        st.success("Using default dataset: heart.csv")
-    else:
-        uploaded_file = st.file_uploader(
-            "Upload your dataset (CSV)", 
-            type=["csv"],
-            help="Upload a CSV file with the same features as the training data"
-        )
-        if uploaded_file is not None:
-            df = pd.read_csv(uploaded_file)
-            st.success(f"Successfully uploaded {uploaded_file.name}")
+    if mode == "Training Mode":
+        use_default_data = st.checkbox("Use default training dataset", value=True, 
+                                     help="Uncheck to upload your own training dataset")
+        
+        @st.cache_data
+        def load_default_data():
+            return pd.read_csv("data/heart.csv")
+        
+        if use_default_data:
+            df = load_default_data()
+            st.success("Using default training dataset: heart.csv")
         else:
-            st.warning("Please upload a CSV file or use the default dataset")
-            st.stop()
+            uploaded_file = st.file_uploader(
+                "Upload your training dataset (CSV)", 
+                type=["csv"],
+                help="Upload a CSV file with features and target column"
+            )
+            if uploaded_file is not None:
+                df = pd.read_csv(uploaded_file)
+                st.success(f"Successfully uploaded {uploaded_file.name}")
+            else:
+                st.warning("Please upload a CSV file or use the default dataset")
+                st.stop()
+    else:  # Testing Mode
+        use_default_test = st.checkbox("Use default test dataset (no target)", value=False,
+                                      help="Use the pre-split test dataset without target column")
+        
+        @st.cache_data
+        def load_default_test_data():
+            return pd.read_csv("data/split/test.csv")
+        
+        if use_default_test:
+            df = load_default_test_data()
+            st.success("Using default test dataset: test.csv (no target column)")
+        else:
+            uploaded_file = st.file_uploader(
+                "Upload your test dataset (CSV, no target column)", 
+                type=["csv"],
+                help="Upload a CSV file with features only (no target column)"
+            )
+            if uploaded_file is not None:
+                df = pd.read_csv(uploaded_file)
+                st.success(f"Successfully uploaded {uploaded_file.name}")
+            else:
+                st.warning("Please upload a CSV file or use the default test dataset")
+                st.stop()
     
     # Display dataset info and preview
     st.subheader("Dataset Information")
     col1, col2 = st.columns(2)
     col1.metric("Number of Samples", len(df))
-    col2.metric("Number of Features", len(df.columns) - 1)  # Excluding target
+    
+    if mode == "Training Mode":
+        col2.metric("Number of Features", len(df.columns) - 1)  # Excluding target
+    else:
+        col2.metric("Number of Features", len(df.columns))  # All columns are features
     
     st.subheader("Dataset Preview")
     st.dataframe(df.head())
@@ -91,6 +134,10 @@ with tab1:
     if st.checkbox("Show dataset statistics"):
         st.subheader("Dataset Statistics")
         st.write(df.describe())
+    
+    # Store mode and data in session state for other tabs
+    st.session_state['mode'] = mode
+    st.session_state['data'] = df
 
 # -------------------------------
 # Sidebar – Model Selection
@@ -134,6 +181,7 @@ if 'model_trained' not in st.session_state:
     st.session_state['y_prob'] = None
     st.session_state['metrics'] = None
     st.session_state['feature_names'] = None
+    st.session_state['scaler'] = None
 
 # -------------------------------
 # Load Default Dataset
@@ -148,9 +196,16 @@ def feature_engineering(df):
 with tab2:
     st.header("Model Training")
     
-    if 'df' not in locals():
+    # Check if we're in training mode and have data
+    if 'mode' not in st.session_state or st.session_state['mode'] != "Training Mode":
+        st.warning("Please switch to 'Training Mode' in the Dataset tab to train models.")
+        st.stop()
+    
+    if 'data' not in st.session_state:
         st.warning("Please load a dataset in the 'Dataset' tab first.")
         st.stop()
+    
+    df = st.session_state['data']
     
     # Data Preparation
     st.subheader("Data Preparation")
@@ -268,10 +323,12 @@ with tab2:
             # Store in session state for the evaluation tab
             st.session_state['model_trained'] = True
             st.session_state['model'] = model
+            st.session_state['X_test'] = X_test
             st.session_state['y_test'] = y_test
             st.session_state['y_pred'] = y_pred
             st.session_state['y_prob'] = y_prob
             st.session_state['feature_names'] = X.columns.tolist()
+            st.session_state['scaler'] = model.scaler if hasattr(model, 'scaler') else None
             st.session_state['metrics'] = {
                 'accuracy': accuracy,
                 'precision': precision,
@@ -311,6 +368,9 @@ with tab3:
     y_pred = st.session_state['y_pred']
     y_prob = st.session_state['y_prob']
     metrics = st.session_state['metrics']
+    
+    # Get X_test if available (for probability display)
+    X_test = st.session_state.get('X_test', None)
     
     # Display metrics in a nice layout
     st.subheader("Performance Metrics")
@@ -452,11 +512,11 @@ with tab3:
         st.info("The selected model does not support probability predictions.")
     else:
         try:
-            if X_test_scaled is not None and hasattr(X_test_scaled, 'shape'):
+            if X_test is not None and hasattr(X_test, 'shape'):
                 prob_df = pd.DataFrame({
                     'True Label': y_test,
                     'Predicted Label': y_pred,
-                    'Prediction Confidence': np.max(model.predict_proba(X_test_scaled), axis=1)
+                    'Prediction Confidence': np.max(model.predict_proba(X_test), axis=1)
                 })
                 
                 st.dataframe(prob_df.head(10))
@@ -470,21 +530,21 @@ with tab3:
                     mime="text/csv"
                 )
             else:
-                st.warning("Test data not available for predictions.")
+                st.info("Detailed probability data not available. This requires retraining the model with the updated version.")
         except Exception as e:
             st.error(f"Error generating predictions: {str(e)}")
 
 # -------------------------------
-# Test Data Prediction Section
+# Test Model Tab
 # -------------------------------
-with tab3:
+with tab4:
     if 'model_trained' in st.session_state and st.session_state['model_trained']:
         st.subheader("Make Predictions on Test Data")
         
         # Get expected features from the trained model
         model = st.session_state['model']
         if model is None:
-            st.error("❌ No trained model found. Please train a model first in the 'Model Training' tab.")
+            st.error("No trained model found. Please train a model first in the 'Model Training' tab.")
             st.stop()
             
         expected_features = None
@@ -494,11 +554,11 @@ with tab3:
             expected_features = st.session_state['feature_names']
         
         if expected_features is None:
-            st.error("❌ Could not determine the expected features from the trained model.")
+            st.error("Could not determine the expected features from the trained model.")
             st.stop()
             
         # Show expected features to the user
-        with st.expander("ℹ️ Expected Features"):
+        with st.expander("Expected Features"):
             st.write("Your test data should contain exactly these columns (in any order):")
             st.code("\n".join(sorted(expected_features)))
             
@@ -529,7 +589,7 @@ with tab3:
                 test_df = pd.read_csv(uploaded_file)
                 
                 if test_df.empty:
-                    st.error("❌ The uploaded file is empty.")
+                    st.error("The uploaded file is empty.")
                     st.stop()
                 
                 # Check for missing/extra features
@@ -539,9 +599,9 @@ with tab3:
                 if missing or extra:
                     error_msg = []
                     if missing:
-                        error_msg.append(f"❌ Missing columns: {', '.join(sorted(missing))}")
+                        error_msg.append(f"Missing columns: {', '.join(sorted(missing))}")
                     if extra:
-                        error_msg.append(f"⚠️ Extra columns (will be ignored): {', '.join(sorted(extra))}")
+                        error_msg.append(f"Extra columns (will be ignored): {', '.join(sorted(extra))}")
                     
                     st.error("\n\n".join(error_msg))
                     
@@ -557,23 +617,16 @@ with tab3:
                 # Check for missing values
                 if test_df.isnull().any().any():
                     missing_count = test_df.isnull().sum().sum()
-                    st.warning(f"⚠️ Warning: Found {missing_count} missing values in the dataset.")
+                    st.warning(f"Warning: Found {missing_count} missing values in the dataset.")
                     
                     if st.checkbox("Show rows with missing values"):
                         st.dataframe(test_df[test_df.isnull().any(axis=1)])
                 
-                st.success("✅ Test data validated successfully!")
+                st.success("Test data validated successfully!")
                 
-                # Scale features if the model was trained with scaled features
-                scaler = st.session_state.get('scaler')
-                if scaler is not None:
-                    test_scaled = scaler.transform(test_df)
-                else:
-                    test_scaled = test_df.values  # Convert to numpy array
-                
-                # Make predictions
+                # Make predictions (model handles scaling internally)
                 with st.spinner("Making predictions..."):
-                    test_predictions = model.predict(test_scaled)
+                    test_predictions = model.predict(test_df)
                     
                     # Create results dataframe
                     result_df = test_df.copy()
@@ -581,29 +634,29 @@ with tab3:
                     
                     # Add probability of the predicted class if available
                     if hasattr(model, 'predict_proba'):
-                        test_probabilities = model.predict_proba(test_scaled)
+                        test_probabilities = model.predict_proba(test_df)
                         result_df["Confidence"] = np.max(test_probabilities, axis=1)
                         result_df["Confidence"] = result_df["Confidence"].apply(lambda x: f"{x*100:.1f}%")
                     
                     # Display results
-                    st.subheader("📊 Prediction Results")
+                    st.subheader("Prediction Results")
                     st.dataframe(result_df)
                     
                     # Download results
                     csv = result_df.to_csv(index=False)
                     st.download_button(
-                        label="💾 Download Predictions (CSV)",
+                        label="Download Predictions (CSV)",
                         data=csv,
                         file_name=f"predictions_{pd.Timestamp.now().strftime('%Y%m%d_%H%M%S')}.csv",
                         mime="text/csv"
                     )
                     
             except pd.errors.EmptyDataError:
-                st.error("❌ The uploaded file is empty or not a valid CSV.")
+                st.error("The uploaded file is empty or not a valid CSV.")
             except pd.errors.ParserError:
-                st.error("❌ Could not parse the CSV file. Please check the file format.")
+                st.error("Could not parse the CSV file. Please check the file format.")
             except Exception as e:
-                st.error(f"❌ An error occurred: {str(e)}")
+                st.error(f"An error occurred: {str(e)}")
                 st.exception(e)  # Show full error for debugging
     else:
-        st.info("ℹ️ Please train a model in the 'Model Training' tab before making predictions.")
+        st.info("Please train a model in the 'Model Training' tab before making predictions.")

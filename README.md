@@ -16,7 +16,7 @@ The dataset used in this project is the Heart Disease Dataset obtained from Kagg
 Dataset Link:
 [https://www.kaggle.com/datasets/johnsmith88/heart-disease-dataset](https://www.kaggle.com/datasets/johnsmith88/heart-disease-dataset)
 
-Dataset Characteristics:
+### Dataset Characteristics:
 
 Total Instances: ~1000 records
 
@@ -46,23 +46,30 @@ Target Variable:
 | target       | Heart disease indicator       |
 
 
-### Models Used and Evaluation Metrics 
+## Machine Learning Models Used
 
 The following six classification models were implemented on the same dataset:
 
-Logistic Regression
+1. Logistic Regression
 
-Decision Tree Classifier
+2. Decision Tree Classifier
 
-K-Nearest Neighbors (KNN)
+3. K-Nearest Neighbors (KNN)
 
-Naive Bayes (Gaussian)
+4. Naive Bayes (Gaussian)
 
-Random Forest (Ensemble Model)
+5. Random Forest (Ensemble Model)
 
-XGBoost (Ensemble Model)
+6. XGBoost (Ensemble Model)
 
-### Evaluation Metrics Used
+### Data Preprocessing
+
+Dataset was split into 80% training and 20% testing sets.
+Feature scaling (StandardScaler) was applied for distance-based models such as Logistic Regression, KNN and Naive Bayes.
+Feature scaling (OneHotEncoder) was applied to all the models for categorical features.
+
+
+### Evaluation Metrics
 
 For each model, the following metrics were calculated:
 
@@ -83,20 +90,46 @@ Weighted metrics were used where applicable to handle class imbalance
 | ML Model            | Accuracy | AUC | Precision | Recall | F1 Score | MCC |
 | ------------------- | -------- | --- | --------- | ------ | -------- | --- |
 | Logistic Regression |    0.810 |0.930| 0.822     | 0.810   | 0.807   | 0.631 |
-| Decision Tree       |          |     |           |        |          |     |
-| K-Nearest Neighbors |          |     |           |        |          |     |
-| Naive Bayes         |          |     |           |        |          |     |
-| Random Forest       |          |     |           |        |          |     |
-| XGBoost             |          |     |           |        |          |     |
+| Decision Tree       | 0.873    | 0.933 | 0.874    | 0.873   | 0.873   | 0.747 |
+| K-Nearest Neighbors | 0.863    | 0.963 | 0.864    | 0.863   | 0.863   | 0.727 |
+| Naive Bayes         |  0.829   | 0.904 | 0.831   | 0.829  | 0.829   | 0.660 |
+| Random Forest       |   0.966  | 0.993 | 0.966    | 0.966   | 0.966   | 0.932 |
+| XGBoost             |  0.976   | 0.987 | 0.976    | 0.976   | 0.976   | 0.951 |
 
 
 ### Observations on Model Performance
 
 | ML Model            | Observation                                                                                                    |
 | ------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Logistic Regression | Performs well as a baseline model due to linear separability of features and provides good interpretability.   |
-| Decision Tree       | Captures non-linear relationships but tends to overfit the training data.                                      |
-| K-Nearest Neighbors | Sensitive to feature scaling and performs moderately depending on the choice of k value.                       |
-| Naive Bayes         | Works efficiently but assumes feature independence, which may not always hold true for medical data.           |
-| Random Forest       | Improves performance by reducing overfitting through ensemble learning and shows strong generalization.        |
-| XGBoost             | Achieves the best overall performance due to gradient boosting and effective handling of feature interactions. |
+| Logistic Regression | Achieved 81% accuracy with high AUC (0.93), indicating good class separability. However, lower MCC suggests limited ability to capture non-linear patterns.   |
+| Decision Tree       | Performed well with 87.3% accuracy by capturing non-linear relationships, but is more prone to overfitting compared to ensemble models.   |
+| K-Nearest Neighbors | Achieved high AUC (0.963) and good accuracy, but performance is sensitive to feature scaling and choice of k value.   |
+| Naive Bayes         | Delivered moderate performance due to the assumption of feature independence, which may not hold for correlated medical features.  |
+| Random Forest       | Initially Achieved perfect scores across all metrics, indicating potential overfitting or data leakage. After hyperparameter tuning with controlled tree depth and minimum sample constraints, the model performed well with 96.6% accuracy and 99.3% AUC. |
+| XGBoost             | Achieved the highest AUC (0.987) and good accuracy, indicating strong generalization and effective handling of feature interactions. |
+
+
+## Streamlit Web Application
+
+The project includes an interactive Streamlit web application deployed on Streamlit Community Cloud.
+
+### App Features
+
+CSV dataset upload option for training & testing with Training and Testing mode.
+
+Model selection dropdown
+
+Model Training with model parameters tuning
+
+Display of evaluation metrics and download option for predicted probabilities.
+
+Confusion matrix and classification report visualization
+
+
+## Deployment
+
+The application is deployed using Streamlit Community Cloud
+
+The assignment was executed on BITS Virtual Lab, and a screenshot has been included in the submission PDF as proof.
+
+

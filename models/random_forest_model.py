@@ -27,7 +27,10 @@ class RandomForestModel(BaseModel):
         model = RandomForestClassifier(
             n_estimators=self.n_estimators,
             max_depth=self.max_depth,
-            random_state=self.random_state
+            random_state=self.random_state,
+            max_features="sqrt", 
+            min_samples_split=10,
+            min_samples_leaf=4
         )
 
         self.pipeline = Pipeline(steps=[
