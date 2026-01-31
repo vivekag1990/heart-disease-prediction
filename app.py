@@ -45,87 +45,37 @@ tab1, tab2, tab3, tab4 = st.tabs(["Dataset", "Model Training", "Model Evaluation
 with tab1:
     st.header("Dataset")
     
-    # Mode selection
-    mode = st.radio(
-        "Select Mode",
-        ["Training Mode", "Testing Mode"],
-        help="Training Mode: Load data with target column for model training. Testing Mode: Load data without target for predictions."
-    )
+    # Load training data with target column
+    st.subheader("Load Training Dataset")
     
-    if mode == "Training Mode":
-        st.write(
-            """
-            Upload your training dataset (CSV format) or use the default dataset.
-            The dataset should include features and a target column for model training.
-            """
-        )
+    use_default = st.checkbox("Use default dataset (heart.csv)", value=True,
+                             help="Use the built-in heart disease dataset")
+    
+    @st.cache_data
+    def load_default_data():
+        return pd.read_csv("data/heart.csv")
+    
+    if use_default:
+        df = load_default_data()
+        st.success("Using default dataset: heart.csv")
     else:
-        st.write(
-            """
-            Upload your test dataset (CSV format) without the target column.
-            This data will be used to make predictions using a trained model.
-            """
+        uploaded_file = st.file_uploader(
+            "Upload your training dataset (CSV, with target column)", 
+            type=["csv"],
+            help="Upload a CSV file with features and a target column for model training"
         )
-
-    # -------------------------------
-    # Dataset Selection
-    # -------------------------------
-    if mode == "Training Mode":
-        use_default_data = st.checkbox("Use default training dataset", value=True, 
-                                     help="Uncheck to upload your own training dataset")
-        
-        @st.cache_data
-        def load_default_data():
-            return pd.read_csv("data/heart.csv")
-        
-        if use_default_data:
-            df = load_default_data()
-            st.success("Using default training dataset: heart.csv")
+        if uploaded_file is not None:
+            df = pd.read_csv(uploaded_file)
+            st.success(f"Successfully uploaded {uploaded_file.name}")
         else:
-            uploaded_file = st.file_uploader(
-                "Upload your training dataset (CSV)", 
-                type=["csv"],
-                help="Upload a CSV file with features and target column"
-            )
-            if uploaded_file is not None:
-                df = pd.read_csv(uploaded_file)
-                st.success(f"Successfully uploaded {uploaded_file.name}")
-            else:
-                st.warning("Please upload a CSV file or use the default dataset")
-                st.stop()
-    else:  # Testing Mode
-        use_default_test = st.checkbox("Use default test dataset (no target)", value=False,
-                                      help="Use the pre-split test dataset without target column")
-        
-        @st.cache_data
-        def load_default_test_data():
-            return pd.read_csv("data/split/test.csv")
-        
-        if use_default_test:
-            df = load_default_test_data()
-            st.success("Using default test dataset: test.csv (no target column)")
-        else:
-            uploaded_file = st.file_uploader(
-                "Upload your test dataset (CSV, no target column)", 
-                type=["csv"],
-                help="Upload a CSV file with features only (no target column)"
-            )
-            if uploaded_file is not None:
-                df = pd.read_csv(uploaded_file)
-                st.success(f"Successfully uploaded {uploaded_file.name}")
-            else:
-                st.warning("Please upload a CSV file or use the default test dataset")
-                st.stop()
+            st.warning("Please upload a CSV file or use the default dataset")
+            st.stop()
     
     # Display dataset info and preview
     st.subheader("Dataset Information")
     col1, col2 = st.columns(2)
     col1.metric("Number of Samples", len(df))
-    
-    if mode == "Training Mode":
-        col2.metric("Number of Features", len(df.columns) - 1)  # Excluding target
-    else:
-        col2.metric("Number of Features", len(df.columns))  # All columns are features
+    col2.metric("Number of Features", len(df.columns) - 1)  # Excluding target
     
     st.subheader("Dataset Preview")
     st.dataframe(df.head())
@@ -135,8 +85,7 @@ with tab1:
         st.subheader("Dataset Statistics")
         st.write(df.describe())
     
-    # Store mode and data in session state for other tabs
-    st.session_state['mode'] = mode
+    # Store data in session state for other tabs
     st.session_state['data'] = df
 
 # -------------------------------
@@ -196,11 +145,7 @@ def feature_engineering(df):
 with tab2:
     st.header("Model Training")
     
-    # Check if we're in training mode and have data
-    if 'mode' not in st.session_state or st.session_state['mode'] != "Training Mode":
-        st.warning("Please switch to 'Training Mode' in the Dataset tab to train models.")
-        st.stop()
-    
+    # Check if we have data
     if 'data' not in st.session_state:
         st.warning("Please load a dataset in the 'Dataset' tab first.")
         st.stop()
@@ -538,6 +483,46 @@ with tab3:
 # Test Model Tab
 # -------------------------------
 with tab4:
+    st.header("Test Model")
+    
+    # Quick download section for test data
+    st.subheader("📥 Download Test Data")
+    st.write("Download sample test data to test the model predictions:")
+    
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        # Download test data without target
+        try:
+            test_data = pd.read_csv("data/split/test.csv")
+            csv = test_data.to_csv(index=False)
+            st.download_button(
+                label="💾 Download Test Data (No Target)",
+                data=csv,
+                file_name="heart_disease_test_data.csv",
+                mime="text/csv",
+                help="Download test data without target column for predictions"
+            )
+        except FileNotFoundError:
+            st.warning("Test data file not found. Please run split_data.py first.")
+    
+    with col2:
+        # Download test data with target (for evaluation)
+        try:
+            test_with_target = pd.read_csv("data/split/test_with_target.csv")
+            csv = test_with_target.to_csv(index=False)
+            st.download_button(
+                label="💾 Download Test Data (With Target)",
+                data=csv,
+                file_name="heart_disease_test_with_target.csv",
+                mime="text/csv",
+                help="Download test data with target column for evaluation"
+            )
+        except FileNotFoundError:
+            st.warning("Test data with target file not found. Please run split_data.py first.")
+    
+    st.markdown("---")
+    
     if 'model_trained' in st.session_state and st.session_state['model_trained']:
         st.subheader("Make Predictions on Test Data")
         
@@ -577,6 +562,9 @@ with tab4:
         
         st.markdown("---")
         st.subheader("Upload Test Data")
+        
+        test_df = None  # Initialize test_df
+        
         uploaded_file = st.file_uploader(
             "Upload your test data (CSV)",
             type=["csv"],
@@ -586,13 +574,18 @@ with tab4:
         if uploaded_file is not None:
             try:
                 # Read and validate the uploaded file
-                test_df = pd.read_csv(uploaded_file)
+                original_test_df = pd.read_csv(uploaded_file)
                 
-                if test_df.empty:
+                if original_test_df.empty:
                     st.error("The uploaded file is empty.")
                     st.stop()
                 
-                # Check for missing/extra features
+                # Check if we have ground truth for metrics calculation
+                has_ground_truth = 'target' in original_test_df.columns
+                
+                # Check for missing/extra features (excluding target if present)
+                test_df = original_test_df.drop('target', axis=1) if has_ground_truth else original_test_df
+                
                 missing = set(expected_features) - set(test_df.columns)
                 extra = set(test_df.columns) - set(expected_features)
                 
@@ -624,33 +617,10 @@ with tab4:
                 
                 st.success("Test data validated successfully!")
                 
-                # Make predictions (model handles scaling internally)
-                with st.spinner("Making predictions..."):
-                    test_predictions = model.predict(test_df)
-                    
-                    # Create results dataframe
-                    result_df = test_df.copy()
-                    result_df["Prediction"] = test_predictions
-                    
-                    # Add probability of the predicted class if available
-                    if hasattr(model, 'predict_proba'):
-                        test_probabilities = model.predict_proba(test_df)
-                        result_df["Confidence"] = np.max(test_probabilities, axis=1)
-                        result_df["Confidence"] = result_df["Confidence"].apply(lambda x: f"{x*100:.1f}%")
-                    
-                    # Display results
-                    st.subheader("Prediction Results")
-                    st.dataframe(result_df)
-                    
-                    # Download results
-                    csv = result_df.to_csv(index=False)
-                    st.download_button(
-                        label="Download Predictions (CSV)",
-                        data=csv,
-                        file_name=f"predictions_{pd.Timestamp.now().strftime('%Y%m%d_%H%M%S')}.csv",
-                        mime="text/csv"
-                    )
-                    
+                # Store original dataframe with target for metrics calculation
+                if has_ground_truth:
+                    st.session_state['original_test_df'] = original_test_df
+                
             except pd.errors.EmptyDataError:
                 st.error("The uploaded file is empty or not a valid CSV.")
             except pd.errors.ParserError:
@@ -658,5 +628,85 @@ with tab4:
             except Exception as e:
                 st.error(f"An error occurred: {str(e)}")
                 st.exception(e)  # Show full error for debugging
+        
+        # Make predictions if we have test data
+        if test_df is not None:
+            # Make predictions (model handles scaling internally)
+            with st.spinner("Making predictions..."):
+                test_predictions = model.predict(test_df)
+                test_probabilities = model.predict_proba(test_df) if hasattr(model, 'predict_proba') else None
+                
+                # Create results dataframe
+                result_df = test_df.copy()
+                result_df["Prediction"] = test_predictions
+                
+                # Add probability of the predicted class if available
+                if test_probabilities is not None:
+                    result_df["Confidence"] = np.max(test_probabilities, axis=1)
+                    result_df["Confidence"] = result_df["Confidence"].apply(lambda x: f"{x*100:.1f}%")
+                
+                # Display results
+                st.subheader("Prediction Results")
+                st.dataframe(result_df)
+                
+                # Calculate and display test metrics if we have ground truth
+                if 'original_test_df' in st.session_state and 'target' in st.session_state['original_test_df'].columns:
+                    st.subheader("Test Performance Metrics")
+                    
+                    from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score, matthews_corrcoef
+                    
+                    original_test_df = st.session_state['original_test_df']
+                    y_true = original_test_df['target']
+                    y_pred = test_predictions
+                    
+                    # Calculate metrics
+                    test_accuracy = accuracy_score(y_true, y_pred)
+                    test_precision = precision_score(y_true, y_pred, average='weighted')
+                    test_recall = recall_score(y_true, y_pred, average='weighted')
+                    test_f1 = f1_score(y_true, y_pred, average='weighted')
+                    test_mcc = matthews_corrcoef(y_true, y_pred)
+                    
+                    # Calculate AUC if probabilities are available
+                    test_auc = None
+                    if test_probabilities is not None:
+                        test_auc = roc_auc_score(y_true, test_probabilities[:, 1])
+                    
+                    # Display metrics
+                    col1, col2, col3 = st.columns(3)
+                    col1.metric("Test Accuracy", f"{test_accuracy:.3f}")
+                    col2.metric("Test Precision", f"{test_precision:.3f}")
+                    col3.metric("Test Recall", f"{test_recall:.3f}")
+                    
+                    col1, col2, col3 = st.columns(3)
+                    col1.metric("Test F1 Score", f"{test_f1:.3f}")
+                    col2.metric("Test MCC", f"{test_mcc:.3f}")
+                    if test_auc is not None:
+                        col3.metric("Test AUC", f"{test_auc:.3f}")
+                    
+                    # Show confusion matrix
+                    st.subheader("Confusion Matrix")
+                    from sklearn.metrics import confusion_matrix
+                    import seaborn as sns
+                    import matplotlib.pyplot as plt
+                    
+                    cm = confusion_matrix(y_true, y_pred)
+                    fig, ax = plt.subplots(figsize=(6, 4))
+                    sns.heatmap(cm, annot=True, fmt='d', cmap='Blues', ax=ax,
+                              xticklabels=['No Disease', 'Disease'],
+                              yticklabels=['No Disease', 'Disease'])
+                    ax.set_title('Test Data Confusion Matrix')
+                    ax.set_ylabel('Actual')
+                    ax.set_xlabel('Predicted')
+                    st.pyplot(fig)
+                    plt.close()
+                
+                # Download results
+                csv = result_df.to_csv(index=False)
+                st.download_button(
+                    label="Download Predictions (CSV)",
+                    data=csv,
+                    file_name=f"predictions_{pd.Timestamp.now().strftime('%Y%m%d_%H%M%S')}.csv",
+                    mime="text/csv"
+                )
     else:
         st.info("Please train a model in the 'Model Training' tab before making predictions.")
